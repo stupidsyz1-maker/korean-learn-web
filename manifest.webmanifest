@@ -1,0 +1,16 @@
+{
+  "name": "韩语学习 · Korean Learn",
+  "short_name": "韩语学习",
+  "description": "韩语单词、语法、TOPIK/CATTI 题库与间隔重复复习，电脑手机自适应，本机保存进度。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f6fa",
+  "theme_color": "#4f46e5",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

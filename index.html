@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>韩语学习 · Korean Learn 网页版</title>
+<meta name="description" content="韩语单词与语法学习、间隔重复复习、电商韩语词库 · 电脑手机自适应 · 本机保存进度" />
+<meta name="theme-color" content="#4f46e5" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="stylesheet" href="styles.css?v=2.4.4-share3" />
+</head>
+<body>
+
+<!-- ============ 登录 ============ -->
+<div id="view-auth">
+  <div class="auth-card">
+    <div class="brand">
+      <div class="brand-mark">한</div>
+      <div>
+        <h1>韩语学习 · Korean Learn</h1>
+        <small>单词 / 语法 / 电商词库 · 按记忆曲线复习</small>
+      </div>
+    </div>
+
+    <div class="auth-tabs" id="auth-tabs">
+      <button data-tab="pwd" class="active">账号密码</button>
+      <button data-tab="phone">手机号</button>
+      <button data-tab="wechat">微信</button>
+    </div>
+
+    <!-- 账号密码 -->
+    <form id="panel-pwd" autocomplete="on">
+      <div id="pwd-name-field" class="field hidden">
+        <label>昵称（可选）</label>
+        <input id="pwd-name" type="text" placeholder="怎么称呼你" autocomplete="nickname" />
+      </div>
+      <div class="field">
+        <label>账号</label>
+        <input id="pwd-account" type="text" placeholder="字母 / 数字 / 手机号" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input id="pwd-password" type="password" placeholder="至少 6 位" autocomplete="current-password" required />
+      </div>
+      <label class="check"><input type="checkbox" id="pwd-remember" checked /> 记住我，下次自动登录</label>
+      <button class="btn btn-primary btn-block" type="submit" id="pwd-submit">登录</button>
+      <div class="auth-foot">
+        <a id="pwd-switch">还没有账号？注册一个</a>
+      </div>
+    </form>
+
+    <!-- 手机号 -->
+    <form id="panel-phone" class="hidden">
+      <div class="field">
+        <label>手机号</label>
+        <input id="phone-number" type="tel" inputmode="numeric" placeholder="11 位手机号" maxlength="11" />
+      </div>
+      <div class="field">
+        <label>验证码 <span class="badge-demo">演示模式</span></label>
+        <div class="row">
+          <input id="phone-code" type="text" inputmode="numeric" placeholder="6 位验证码" maxlength="6" />
+          <button class="btn btn-line btn-sm" type="button" id="phone-send" style="flex:0 0 118px">获取验证码</button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="phone-remember" checked /> 记住我，下次自动登录</label>
+      <button class="btn btn-primary btn-block" type="submit">登录 / 注册</button>
+      <p class="hint" style="margin-top:12px">未接后端时，验证码在本地生成并直接显示，仅用于本机演示；接入后端并配置短信服务商后才会真实下发。</p>
+    </form>
+
+    <!-- 微信 -->
+    <div id="panel-wechat" class="hidden">
+      <button class="btn btn-primary btn-block" id="wechat-login">微信一键登录</button>
+      <p class="hint" style="margin-top:12px">
+        微信登录需要 <b>AppID + AppSecret</b> 并由服务端换取 openid（小程序端用 wx.login，网页端需公众号/开放平台授权）。
+        后端接口已写好，把 key 填进 <code>server/config.json</code> 即可启用；未配置时可先用「演示身份」进入体验全部功能。
+      </p>
+      <button class="btn btn-ghost btn-block" id="wechat-demo" style="margin-top:12px">以演示身份进入</button>
+    </div>
+
+    <div class="auth-foot" style="margin-top:18px">
+      <a id="offline-link">不登录，本机离线使用 →</a>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 主应用 ============ -->
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="brand-mark">한</div>
+    <div class="top-title">
+      <b id="top-title-text">今天也要背一点</b>
+      <span id="top-sub">连续 0 天</span>
+    </div>
+    <button class="icon-btn" id="btn-top-review" title="待复习">
+      📚<span class="dot hidden" id="top-due-dot">0</span>
+    </button>
+  </header>
+
+  <main>
+    <section id="view-home"></section>
+    <section id="view-learn" class="hidden"></section>
+    <section id="view-reading" class="hidden"></section>
+    <section id="view-grammar" class="hidden"></section>
+    <section id="view-slang" class="hidden"></section>
+    <section id="view-ecom" class="hidden"></section>
+    <section id="view-me" class="hidden"></section>
+  </main>
+
+  <nav class="tabs" id="tabs">
+    <button data-view="home" class="active"><span>🏠</span>首页</button>
+    <button data-view="learn"><span>📖</span>词汇</button>
+    <button data-view="reading"><span>📰</span>阅读</button>
+    <button data-view="grammar"><span>✏️</span>语法</button>
+    <button data-view="slang"><span>💬</span>流行语</button>
+    <button data-view="ecom"><span>🛒</span>电商</button>
+    <button data-view="me"><span>👤</span>我的</button>
+  </nav>
+
+  <div id="reminder">
+    <button class="fab" id="reminder-fab" title="复习提醒">🔔<span class="dot hidden" id="reminder-dot">0</span></button>
+    <div class="panel" id="reminder-panel">
+      <h3>复习提醒</h3>
+      <p id="reminder-desc">加载中…</p>
+      <div class="switch"><span>开启提醒</span><div class="toggle" id="toggle-remind"><i></i></div></div>
+      <div class="switch"><span>每天提醒时间</span><input type="time" id="remind-time" value="21:00" /></div>
+      <div class="switch"><span>系统通知</span><button class="btn btn-sm btn-line" id="btn-notify">申请</button></div>
+      <button class="btn btn-sm btn-ghost btn-block" id="btn-test-remind" style="margin-top:10px">立即提醒一次</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 复习/学习 全屏 ============ -->
+<div id="view-session" class="hidden">
+  <div class="session-top">
+    <button class="icon-btn" id="session-close">✕</button>
+    <div class="bar"><i id="session-progress" style="width:0%"></i></div>
+    <div class="cnt" id="session-count">0 / 0</div>
+  </div>
+  <div class="session-body" id="session-body"></div>
+</div>
+
+<div id="toast"></div>
+
+<script src="srs.js?v=2.4.4"></script>
+<script src="app-data.js?v=2.4.4"></script>
+<script src="papago.js?v=2.4.4"></script>
+<script src="sync.js?v=2.4.4-share3"></script>
+<script src="app.js?v=2.4.4-share3"></script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('service-worker.js').catch(function () {});
+    });
+  }
+</script>
+</body>
+</html>
+
