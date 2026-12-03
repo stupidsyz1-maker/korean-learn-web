@@ -1,13 +1,16 @@
-const CACHE = 'korean-learn-free-v4';
+const CACHE = 'korean-learn-free-v8';
 const ASSETS = [
   './',
   'index.html',
-  'styles.css?v=2.4.4-share3',
-  'srs.js?v=2.4.4',
-  'app-data.js?v=2.4.4',
-  'papago.js?v=2.4.4',
-  'sync.js?v=2.4.4-share3',
-  'app.js?v=2.4.4-share3',
+  'styles.css?v=2.5.3',
+  'srs.js?v=2.5.3',
+  'app-data.js?v=2.5.3',
+  'official-topik.js?v=2.5.3',
+  'topik-102-reading.js?v=2.5.3',
+  'remote-vocab.js?v=2.5.3',
+  'papago.js?v=2.5.3',
+  'sync.js?v=2.5.3',
+  'app.js?v=2.5.3',
   'manifest.webmanifest',
   'icons/icon-192.png',
   'icons/icon-512.png'
@@ -49,4 +52,6 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+
 

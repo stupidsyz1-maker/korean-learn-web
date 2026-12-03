@@ -432,6 +432,8 @@
     var users = loadUsers();
     var u = users.filter(function (x) { return x.id === user.id; })[0];
     var clean = { id: user.id, name: user.name, account: user.account || '', phone: user.phone || '', loginType: user.loginType || 'account', createdAt: Date.now() };
+    if (u && u.avatar) clean.avatar = u.avatar;
+    if (user.avatar) clean.avatar = user.avatar;
     if (!u) users.push(clean);
     else Object.assign(u, clean);
     saveUsers(users);
@@ -638,12 +640,38 @@
       .toLowerCase().indexOf(q) >= 0;
   }
 
-  function renderLearn() {
+  function bindSearch(id, setQuery, render) {
+    var input = $(id);
+    if (!input) return;
+    var composing = false, last = null;
+    function commit(value) {
+      value = String(value == null ? '' : value);
+      if (value === last) return;
+      last = value;
+      setQuery(value);
+      render();
+      var s = $(id);
+      if (s) {
+        try { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } catch (e) {}
+      }
+    }
+    input.addEventListener('compositionstart', function () { composing = true; });
+    input.addEventListener('compositionend', function (e) {
+      composing = false;
+      setTimeout(function () { commit(e.target.value); }, 0);
+    });
+    input.addEventListener('input', function (e) {
+      if (composing || e.isComposing) return;
+      commit(e.target.value);
+    });
+  }
+
+  function renderLearn(keepHeader) {
     var cards = state.progress.cards;
     var q = learnQuery.trim().toLowerCase();
     var wb = customWords();
 
-    var html = '<div class="section-title"><h2>词汇总库</h2><span>' + D.meta.counts.vocabulary + ' 条 · ' + D.meta.lessons.length + ' 个主题</span></div>' +
+    var header = '<div class="section-title"><h2>词汇总库</h2><span>' + D.meta.counts.vocabulary + ' 条 · ' + D.meta.lessons.length + ' 个主题</span></div>' +
       '<div class="card" style="padding:12px;margin-bottom:10px">' +
         '<input id="learn-search" placeholder="搜韩文 / 中文，例：회의 / 会议" value="' + esc(learnQuery) + '" style="width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fbfbfe;outline:none" />' +
       '</div>' +
@@ -655,13 +683,14 @@
         '<button class="btn ' + (learnMode === 'wordbook' ? 'btn-primary' : 'btn-line') + '" data-mode="wordbook">生词本 (' + wb.length + ')</button>' +
       '</div>';
 
+    var body = '';
     if (q) {
       var hits = D.vocabulary.filter(function (v) { return matchQuery(v, q); }).slice(0, 100);
       hits = hits.concat(D.ecommerce.filter(function (v) { return matchQuery(v, q); }).slice(0, 30));
-      if (!hits.length) html += '<p class="hint" style="text-align:center;padding:24px">没有匹配的词条，可点词条页的「국립국어원 辞书核对」按官方词典查</p>';
-      else html += '<p class="hint" style="margin:0 2px 10px">找到 ' + hits.length + ' 条（最多显示 130 条）</p>';
+      if (!hits.length) body += '<p class="hint" style="text-align:center;padding:24px">没有匹配的词条，可点词条页的「국립국어원 辞书核对」按官方词典查</p>';
+      else body += '<p class="hint" style="margin:0 2px 10px">找到 ' + hits.length + ' 条（最多显示 130 条）</p>';
       hits.forEach(function (v) {
-        html += '<div class="item-card"><div class="item-head"><span class="pat">' + esc(v.ko) + '</span>' +
+        body += '<div class="item-card"><div class="item-head"><span class="pat">' + esc(v.ko) + '</span>' +
           '<span class="zh">' + esc(v.zh) + '</span><span class="tag">' + esc(levelGroup(v)) + '</span></div>' +
           '<div class="item-body open">' +
             '<div class="kv"><b>中文</b>' + esc(v.zh) + '</div>' +
@@ -676,12 +705,12 @@
       });
     } else if (learnMode === 'wordbook') {
       if (!wb.length) {
-        html += '<div class="card" style="text-align:center;color:var(--muted);padding:26px">' +
+        body += '<div class="card" style="text-align:center;color:var(--muted);padding:26px">' +
           '生词本还是空的。<br>在「阅读」里点任意不认识的词，或在词条页搜到新词，都能一键存进来。</div>';
       } else {
-        html += '<div class="section-title"><h2>我的生词本</h2><span>' + wb.length + ' 条</span></div>';
+        body += '<div class="section-title"><h2>我的生词本</h2><span>' + wb.length + ' 条</span></div>';
         wb.forEach(function (w) {
-          html += '<div class="item-card"><div class="item-head"><span class="pat" style="color:#0b7a5b">' + esc(w.ko) + '</span>' +
+          body += '<div class="item-card"><div class="item-head"><span class="pat" style="color:#0b7a5b">' + esc(w.ko) + '</span>' +
             '<span class="zh">' + esc(w.zh) + '</span><span class="tag">' + esc(w.level || '') + '</span></div>' +
             '<div class="item-body open">' +
               '<div class="kv"><b>中文</b>' + esc(w.zh) + '</div>' +
@@ -694,7 +723,7 @@
               '</div>' +
             '</div></div>';
         });
-        html += '<div class="grid2" style="margin-top:6px">' +
+        body += '<div class="grid2" style="margin-top:6px">' +
           '<button class="btn btn-ghost" data-act="review">复习到期（' + SRS.dueList(cards).length + '）</button>' +
           '<button class="btn btn-ghost" data-act="wb-all">整本复习</button></div>';
       }
@@ -704,14 +733,14 @@
           return v.lesson === ls && (learnLevel === '全部' ? true : levelGroup(v) === learnLevel) && matchQuery(v, q);
         });
       });
-      if (!lessons.length) html += '<p class="hint" style="text-align:center;padding:24px">该分级下暂无主题</p>';
+      if (!lessons.length) body += '<p class="hint" style="text-align:center;padding:24px">该分级下暂无主题</p>';
       lessons.forEach(function (ls, i) {
         var items = D.vocabulary.filter(function (v) {
-          return v.lesson === ls && (learnLevel === '全部' ? true : levelGroup(v) === learnLevel);
+          return v.lesson === ls && (learnLevel === '全部' ? true : levelGroup(v) === learnLevel) && !v.needsZh;
         });
         var done = items.filter(function (v) { return cards[v.id]; }).length;
         var pct = items.length ? Math.round((done / items.length) * 100) : 0;
-        html += '<div class="lesson" data-lesson="' + esc(ls) + '">' +
+        body += '<div class="lesson" data-lesson="' + esc(ls) + '">' +
           '<div class="ic">' + (i + 1) + '</div>' +
           '<div class="meta"><b>' + esc(ls.replace(/^[LMWA]\d+\s*/, '')) + '</b>' +
             '<span>' + esc(ls.split(' ')[0]) + ' · ' + done + ' / ' + items.length + ' 已学</span>' +
@@ -720,13 +749,16 @@
       });
     }
 
-    $('#view-learn').innerHTML = html;
-    bindItemActions($('#view-learn'));
+    var host = $('#view-learn');
+    if (keepHeader && $('#learn-search') && $('#learn-results')) {
+      $('#learn-results').innerHTML = body;
+      bindItemActions(host);
+      return;
+    }
+    host.innerHTML = header + '<div id="learn-results">' + body + '</div>';
+    bindItemActions(host);
 
-    $('#learn-search').oninput = function (e) {
-      learnQuery = e.target.value; renderLearn();
-      var s = $('#learn-search'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
-    };
+    bindSearch('#learn-search', function (v) { learnQuery = v; }, function () { renderLearn(true); });
     $$('#learn-levels .chip').forEach(function (c) {
       c.onclick = function () { learnLevel = c.dataset.lv; learnQuery = ''; renderLearn(); };
     });
@@ -1027,7 +1059,7 @@
       }).join('') + '</div>' +
       '<div class="note" style="margin:10px 0 14px">' +
         '<b>关于「真题」与实时更新</b><br>' +
-        '题库内现有 ' + allT.length + ' 道题，其中 ' + (importedTopik.length ? importedTopik.length + ' 道是你导入的真题/资料，' : '') + '其余按 TOPIK 题型自编并标注「自编仿真题」。' +
+        '题库内现有 ' + allT.length + ' 道题，其中 ' + (D.meta.official102Count ? D.meta.official102Count + ' 道是第102回 TOPIK I 官方阅读真题（31–70，附中文译文与生词注释），' : '') + (importedTopik.length ? importedTopik.length + ' 道是你导入的真题/资料，' : '') + '其余按 TOPIK 题型自编并标注「自编仿真题」。' +
         'TOPIK 官方没有实时题库接口，原题版权属国立国际教育院；' +
         '你可以在「我的 → 导入 TOPIK 真题」把官网 topik.go.kr 下载的题目导入，导入后立即可做、可看解析。' +
       '</div>' +
@@ -1231,7 +1263,7 @@
     $('#view-slang').innerHTML = html;
     bindItemActions($('#view-slang'));
 
-    $('#slang-search').oninput = function (e) { slangQuery = e.target.value; renderSlang(); };
+    bindSearch('#slang-search', function (v) { slangQuery = v; }, renderSlang);
     $$('#slang-topics .chip').forEach(function (c) {
       c.onclick = function () { slangTopic = c.dataset.st; renderSlang(); };
     });
@@ -1438,7 +1470,7 @@
     $('#view-ecom').innerHTML = html;
     bindItemActions($('#view-ecom'));
 
-    $('#ecom-search').oninput = function (e) { ecomQuery = e.target.value; renderEcom(); var s = $('#ecom-search'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } };
+    bindSearch('#ecom-search', function (v) { ecomQuery = v; }, renderEcom);
     $$('#view-ecom .chip').forEach(function (c) {
       c.onclick = function () { ecomCat = c.dataset.cat; renderEcom(); };
     });
@@ -1496,12 +1528,12 @@
       queue = queue.slice(0, state.progress.settings.reviewLimit);
       if (!queue.length) { toast('今天没有到期卡片，去学点新内容吧'); return; }
     } else if (mode === 'new') {
-      var pool = allItems().filter(function (i) { return !cards[i.id]; });
+      var pool = allItems().filter(function (i) { return !cards[i.id] && !(i.d && i.d.needsZh); });
       queue = pool.slice(0, state.progress.settings.newPerDay).map(function (i) { return i.id; });
       if (!queue.length) { toast('新内容都学过了，去复习吧'); return; }
     } else if (mode === 'lesson') {
       queue = D.vocabulary.filter(function (v) {
-        return v.lesson === opts.lesson && (!opts.level || opts.level === '全部' || levelGroup(v) === opts.level);
+        return v.lesson === opts.lesson && (!opts.level || opts.level === '全部' || levelGroup(v) === opts.level) && !v.needsZh;
       }).map(function (v) { return v.id; });
     } else if (mode === 'ids') {
       queue = (opts.ids || []).slice();
@@ -1715,6 +1747,94 @@
   }
 
   /* ================= 我的 ================= */
+  function avatarHtml(u) {
+    if (u && u.avatar) return '<img src="' + esc(u.avatar) + '" alt="头像">';
+    return esc(((u && u.name) || 'U').slice(0, 1));
+  }
+
+  function saveProfile(name, avatar) {
+    name = String(name || '').trim().slice(0, 16);
+    if (!name) return false;
+    state.user.name = name;
+    if (avatar) state.user.avatar = avatar;
+    else delete state.user.avatar;
+
+    state.progress.settings.nickname = name;
+    if (avatar) state.progress.settings.avatar = avatar;
+    else delete state.progress.settings.avatar;
+    saveProgress();
+
+    var users = loadUsers();
+    var u = users.filter(function (x) { return x.id === state.user.id; })[0];
+    if (!u) { u = { id: state.user.id, account: state.user.account || '', phone: state.user.phone || '', loginType: state.user.loginType || 'guest', createdAt: Date.now() }; users.push(u); }
+    u.name = name;
+    if (avatar) u.avatar = avatar; else delete u.avatar;
+    saveUsers(users);
+    return true;
+  }
+
+  function openProfileEditor() {
+    var mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    var cur = state.user.avatar || '';
+    var emojis = ['🙂', '🐰', '🐱', '🌸', '⭐', '🍀', '🐻', '🎧'];
+    mask.innerHTML = '<div class="modal">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">编辑资料</h3><button class="icon-btn" data-close="1">✕</button></div>' +
+      '<div style="display:flex;align-items:center;gap:14px;margin:16px 0">' +
+        '<div class="pf-preview" id="pf-preview">' + (cur ? '<img src="' + esc(cur) + '" alt="头像">' : esc((state.user.name || 'U').slice(0, 1))) + '</div>' +
+        '<div style="flex:1"><div class="hint">头像会显示在首页和共享空间，只保存在本机/共享记录里。</div></div>' +
+      '</div>' +
+      '<div class="field"><label>昵称</label><input id="pf-name" maxlength="16" value="' + esc(state.user.name || '') + '" placeholder="最多 16 个字" /></div>' +
+      '<div class="field"><label>选一个头像</label><div style="display:flex;gap:8px;flex-wrap:wrap" id="pf-emojis">' +
+        emojis.map(function (e) { return '<button type="button" class="pf-emoji' + (cur === e ? ' on' : '') + '" data-emoji="' + e + '">' + e + '</button>'; }).join('') +
+      '</div></div>' +
+      '<div class="field"><label>或者上传图片</label><div class="row"><input type="file" id="pf-file" accept="image/*" style="flex:1" /><button class="btn btn-sm btn-line" type="button" id="pf-clear">清除</button></div></div>' +
+      '<div class="actions"><button class="btn btn-line btn-block" data-close="1">取消</button><button class="btn btn-primary btn-block" id="pf-save">保存</button></div>' +
+      '</div>';
+    document.body.appendChild(mask);
+
+    var selected = cur;
+    function paint() {
+      var pv = $('#pf-preview', mask);
+      pv.innerHTML = selected ? '<img src="' + esc(selected) + '" alt="头像">' : esc((($('#pf-name', mask).value || state.user.name || 'U')).slice(0, 1));
+      $$('.pf-emoji', mask).forEach(function (b) { b.classList.toggle('on', b.dataset.emoji === selected); });
+    }
+    $$('.pf-emoji', mask).forEach(function (b) {
+      b.onclick = function () { selected = b.dataset.emoji; paint(); };
+    });
+    $('#pf-name', mask).oninput = paint;
+    $('#pf-clear', mask).onclick = function () { selected = ''; $('#pf-file', mask).value = ''; paint(); };
+    $('#pf-file', mask).onchange = function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (!/^image\//.test(f.type)) return toast('请选择图片');
+      if (f.size > 8 * 1024 * 1024) return toast('图片不要超过 8MB');
+      var rd = new FileReader();
+      rd.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var s = 160, c = document.createElement('canvas');
+          c.width = s; c.height = s;
+          var x = Math.min(img.width, img.height);
+          c.getContext('2d').drawImage(img, (img.width - x) / 2, (img.height - x) / 2, x, x, 0, 0, s, s);
+          selected = c.toDataURL('image/jpeg', 0.82);
+          paint();
+        };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(f);
+    };
+    $('#pf-save', mask).onclick = function () {
+      var name = $('#pf-name', mask).value.trim();
+      if (!name) return toast('昵称不能为空');
+      if (!saveProfile(name, selected)) return;
+      mask.remove();
+      renderAll();
+      toast('资料已更新');
+    };
+    $$('[data-close]', mask).forEach(function (b) { b.onclick = function () { mask.remove(); }; });
+  }
+
   function renderMe() {
     var u = state.user, p = state.progress;
     var cards = p.cards;
@@ -1724,11 +1844,12 @@
 
     $('#view-me').innerHTML =
       '<div class="card" style="display:flex;align-items:center;gap:14px">' +
-        '<div class="avatar">' + esc((u.name || 'U').slice(0, 1)) + '</div>' +
+        '<div class="avatar-wrap"><div class="avatar" id="btn-avatar">' + avatarHtml(u) + '</div><button class="avatar-edit" id="btn-profile-edit" aria-label="编辑资料">✎</button></div>' +
         '<div style="flex:1;min-width:0">' +
           '<b style="font-size:16px">' + esc(u.name) + '</b>' +
           '<div class="hint">' + esc(u.account || u.phone || '本机账号') + ' · ' + loginTypeText + '</div>' +
         '</div>' +
+        '<button class="btn btn-sm btn-line" id="btn-profile-edit2">编辑资料</button>' +
       '</div>' +
 
       '<div class="card">' +
@@ -1802,6 +1923,9 @@
       '</div>' +
       '<p class="hint" style="text-align:center;margin:14px 0 30px">韩语学习 v2.4.4 · 词汇 ' + D.meta.counts.vocabulary + '（含生活主题 ' + D.meta.counts.daily + '）/ 语法 ' + D.meta.counts.grammar + ' / 流行语 ' + D.meta.counts.slang + ' / 电商 ' + D.meta.counts.ecommerce + ' / 阅读 ' + D.meta.counts.reading + ' 篇 / TOPIK ' + allTopik().length + ' 题 / CATTI 词汇 ' + D.meta.counts.cattiVocab + ' · 题库 ' + allCattiQ().length + '</p>';
 
+    $('#btn-profile-edit').onclick = openProfileEditor;
+    $('#btn-profile-edit2').onclick = openProfileEditor;
+    $('#btn-avatar').onclick = openProfileEditor;
     $('#btn-wordbook').onclick = function () { learnMode = 'wordbook'; go('learn'); };
 
     $('#set-new').onchange = function (e) { p.settings.newPerDay = Math.max(3, Math.min(60, +e.target.value || 12)); saveProgress(); renderReminder(); };
@@ -2414,6 +2538,13 @@
   window.addEventListener('focus', function () { pullRemote(); });
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) pullRemote();
+  });
+
+  window.addEventListener('kl-vocab-updated', function (e) {
+    if (state.user) {
+      renderAll();
+      toast('官方词库已更新：' + (e.detail && e.detail.count ? e.detail.count + ' 条' : '已同步'));
+    }
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
